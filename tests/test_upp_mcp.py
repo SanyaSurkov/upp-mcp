@@ -1248,6 +1248,12 @@ def test_source_call_does_not_hold_ui_action_lock(tmp_path):
     source_results = []
     ui_results = []
 
+    def source_lock_is_held():
+        acquired = server._source_lock.acquire(blocking=False)
+        if acquired:
+            server._source_lock.release()
+        return not acquired
+
     def source_operation():
         source_entered.set()
         assert release_source.wait(2)
@@ -1263,13 +1269,13 @@ def test_source_call_does_not_hold_ui_action_lock(tmp_path):
     source_thread.start()
     try:
         assert source_entered.wait(1)
-        assert server._source_lock.locked()
+        assert source_lock_is_held()
         ui_thread = threading.Thread(target=lambda: ui_results.append(server._call("snapshot", ui_operation)))
         ui_thread.start()
         ui_thread.join(1)
         assert not ui_thread.is_alive()
         assert ui_finished.is_set()
-        assert server._source_lock.locked()
+        assert source_lock_is_held()
     finally:
         release_source.set()
         source_thread.join(2)
