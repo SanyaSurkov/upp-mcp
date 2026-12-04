@@ -18,9 +18,14 @@ All 11 MCP tools are preserved: `tc_session`, `tc_app`, `tc_find`, `tc_field`, `
 
 ## Acknowledgements
 
-UPP MCP builds on the public **[1C Testpilot](https://github.com/ROCTUP/1c-testpilot)** project by ROCTUP and **[agent-desktop](https://github.com/vercel-labs/agent-desktop)** by Vercel Labs. Thank you to their authors and contributors, and to the authors of the optional Source Intelligence tools.
+UPP MCP is built on public work by many authors and contributors:
 
-The original UPP MCP code is MIT-licensed. Third-party projects retain their own licenses: Testpilot is AGPL-3.0-only and agent-desktop is Apache-2.0. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for roles, versions, license links and the full acknowledgement list.
+- **Core MCP:** [1C Testpilot](https://github.com/ROCTUP/1c-testpilot) by ROCTUP, [agent-desktop](https://github.com/vercel-labs/agent-desktop) by Vercel Labs, and the [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) by Anthropic and contributors.
+- **Ordinary forms:** [v8unpack](https://github.com/saby-integration/v8unpack) by Saby Integration, Mikhail Razgovorov and contributors, plus [onec-ordinary-forms](https://github.com/mussolene/onec-ordinary-forms) by mussolene / Maxon and contributors.
+- **Source Intelligence:** [Gyrfalcon](https://github.com/aleksandrgradoboev-svg/gyrfalcon), [bsl-context](https://github.com/Regsorm/bsl-context), and the upstream projects they explicitly credit.
+- **Runtime and development:** PyYAML, psutil, pywin32, tqdm, colorama, PyPA build/setuptools/wheel, and pytest.
+
+Thank you to all of them. The original UPP MCP code is MIT-licensed; every third-party project retains its own license. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the complete role, author, version, upstream-lineage and license list.
 
 ## Requirements
 
