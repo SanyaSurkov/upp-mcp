@@ -16,10 +16,16 @@ The package contains mechanisms only. It does not contain an infobase address, c
 
 All 11 MCP tools are preserved: `tc_session`, `tc_app`, `tc_find`, `tc_field`, `tc_form`, `tc_table`, `tc_window`, `tc_execute_code`, `tc_execute_query`, `tc_get_metadata`, `tc_source`.
 
+## Acknowledgements
+
+UPP MCP builds on the public **[1C Testpilot](https://github.com/ROCTUP/1c-testpilot)** project by ROCTUP and **[agent-desktop](https://github.com/vercel-labs/agent-desktop)** by Vercel Labs. Thank you to their authors and contributors, and to the authors of the optional Source Intelligence tools.
+
+The original UPP MCP code is MIT-licensed. Third-party projects retain their own licenses: Testpilot is AGPL-3.0-only and agent-desktop is Apache-2.0. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for roles, versions, license links and the full acknowledgement list.
+
 ## Requirements
 
 - Windows 10 or newer.
-- Python 3.10 or newer.
+- Python 3.12 or newer.
 - Git (Testpilot 1.7.1 is installed from its pinned public Git tag).
 - A locally installed UPP-compatible 1C thick client and permission to run it with `/TESTCLIENT`.
 - [agent-desktop](https://github.com/vercel-labs/agent-desktop) for ordinary UI startup and UIA actions.

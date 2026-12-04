@@ -34,6 +34,9 @@ class FakeOwner:
         self.process_start_time = 1762680000.25
         self.stop_calls = []
 
+    def validate_running(self):
+        return self
+
     def stop(self, graceful_timeout=15, force=False):
         self.stop_calls.append((graceful_timeout, force))
         self.process.returncode = 0
@@ -1428,3 +1431,43 @@ def test_launch_waits_for_slow_native_test_client_port(tmp_path, monkeypatch):
 
     assert launched["ok"] is True
     assert native.connect_attempts == 2
+
+
+def test_uia_close_without_id_uses_selected_window_for_readback(tmp_path, monkeypatch):
+    desktop = FakeDesktop()
+    desktop.window = Window("w:123", PID, "TestInfobase")
+    server, _ = make_server(tmp_path, desktop=desktop)
+    server.tc_session("launch_client")
+    server.main_window_id = None
+    monkeypatch.setattr("upp_mcp.server.ctypes.windll.user32.PostMessageW", lambda *args: 1)
+    monkeypatch.setattr("upp_mcp.server.time.monotonic", iter([0.0, 0.0, 6.0]).__next__)
+    monkeypatch.setattr("upp_mcp.server.time.sleep", lambda seconds: None)
+
+    result = server.tc_window("close_window")
+
+    assert result["ok"] is False
+    assert result["code"] == "close_unverified"
+
+
+def test_ui_action_rejects_reused_pid_before_window_enumeration(tmp_path, monkeypatch):
+    desktop = FakeDesktop()
+    server, owners = make_server(tmp_path, desktop=desktop)
+    server.tc_session("launch_client")
+
+    def reject_owner():
+        raise ValueError("Session process start differs")
+
+    monkeypatch.setattr(owners[0], "validate_running", reject_owner)
+
+    def unexpected_enumeration(pid):
+        raise AssertionError("window enumeration must not run")
+
+    monkeypatch.setattr(desktop, "windows_for_pid", unexpected_enumeration)
+
+    result = server.tc_app("list_windows")
+
+    assert result["ok"] is False
+    assert result["code"] == "stale_session"
+    assert server.owner is None
+    assert server._ref_windows == {}
+    assert server._ref_nodes == {}

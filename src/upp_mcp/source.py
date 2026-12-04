@@ -428,6 +428,37 @@ def _parse_coverage(root: Path, total_errors: int, source_fingerprint: str) -> d
     }
 
 
+PROJECTION_STATE_NAME = ".projection.json"
+
+
+def _save_projection_state(building_dir: Path, projection: dict) -> dict:
+    record = {
+        **projection,
+        "projection_state": collect_inventory(building_dir / "source"),
+    }
+    (building_dir / PROJECTION_STATE_NAME).write_text(
+        json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    return record
+
+
+def _load_projection_state(final_root: Path) -> dict:
+    record = _read_json(final_root / PROJECTION_STATE_NAME)
+    if not isinstance(record.get("projection_state"), dict):
+        raise SourceError("source_not_ready", "Поколение не содержит projection inventory")
+    return record
+
+
+def _verify_projection_state(config: UppConfig, final_root: Path, projection: dict) -> dict:
+    record = _load_projection_state(final_root)
+    verify_inventory(projection, record)
+    verify_inventory(record, collect_inventory(config.source_dump))
+    verify_inventory(
+        record["projection_state"], collect_inventory(final_root / "source")
+    )
+    return record
+
+
 class GenerationStore:
     def __init__(self, work_root: Path):
         self.work_root = work_root
@@ -505,6 +536,7 @@ class GenerationStore:
         if final_root.exists():
             raise SourceError("source_not_ready", "Поколение уже существует")
         projection = create_projection(config, building_dir)
+        _save_projection_state(building_dir, projection)
         building_dir.rename(final_root)
         manifest_path = final_root / "form-modules.json"
         subprocess.run(
@@ -550,6 +582,7 @@ class GenerationStore:
         total_errors: int,
     ) -> GenerationRef:
         manifest_path = final_root / "form-modules.json"
+        _verify_projection_state(config, final_root, projection)
         parse_coverage = _parse_coverage(
             final_root,
             total_errors,
@@ -559,8 +592,6 @@ class GenerationStore:
             key: projection[key]
             for key in ("inventory_count", "inventory_hash", "source_fingerprint")
         }
-        after = collect_inventory(config.source_dump)
-        verify_inventory(before, after)
         manifest.update(before, deep_hash_verified=True, ok=True)
         manifest_path.write_text(
             json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
@@ -625,7 +656,8 @@ class GenerationStore:
             event_manifest = _read_json(final_root / manifest["events_manifest"])
             validate_event_manifest(manifest, event_manifest, generation_id)
             event_summary = event_manifest["summary"]
-        projection = collect_inventory(config.source_dump)
+        projection = _load_projection_state(final_root)
+        _verify_projection_state(config, final_root, projection)
         scan = subprocess.run(
             [str(config.gyrfalcon), "scan", str(final_root / "source")],
             check=True,
@@ -758,6 +790,23 @@ def _gyrfalcon_error(text: str) -> dict:
     raise SourceError("source_provider_error", f"Gyrfalcon: {text[:2000]}")
 
 
+def gyrfalcon_stdio_parameters(config: UppConfig, generation: GenerationRef) -> StdioServerParameters:
+    from .bsl import sanitized_env
+
+    env = {
+        name: value
+        for name, value in sanitized_env().items()
+        if name.upper() != config.password_env.upper()
+    }
+    env.update({"PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"})
+    return StdioServerParameters(
+        command=str(config.gyrfalcon),
+        args=["serve", "--db", str(generation.db_path), "--profile", "all"],
+        cwd=str(config.source_work),
+        env=env,
+    )
+
+
 class GyrfalconClient:
     def __init__(self, config: UppConfig, generation: GenerationRef):
         self.config = config
@@ -775,14 +824,7 @@ class GyrfalconClient:
             raise SourceError("source_provider_error", f"Gyrfalcon: {exc}") from exc
 
     async def _call(self, tool: str, arguments: dict) -> dict:
-        env = os.environ.copy()
-        env.update({"PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"})
-        parameters = StdioServerParameters(
-            command=str(self.config.gyrfalcon),
-            args=["serve", "--db", str(self.generation.db_path), "--profile", "all"],
-            cwd=str(self.config.source_work),
-            env=env,
-        )
+        parameters = gyrfalcon_stdio_parameters(self.config, self.generation)
         async with stdio_client(parameters) as (read, write):
             async with ClientSession(read, write) as session:
                 await session.initialize()

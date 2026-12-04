@@ -116,6 +116,17 @@ class SessionProcess:
             process_start_time=float(started),
         )
 
+    def validate_running(self) -> SessionProcess:
+        try:
+            if self.process.poll() is not None:
+                raise ValueError("Session process is not running")
+            type(self).attach(
+                self.config, self.manifest("validation", "validation", None)
+            )
+        except (psutil.Error, OSError) as exc:
+            raise ValueError("Session process is unavailable") from exc
+        return self
+
     def manifest(self, session_uuid: str, mode: str, window_id: str | None) -> dict:
         return {
             "base": self.config.base,

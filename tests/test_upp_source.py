@@ -247,12 +247,21 @@ def test_failed_second_inventory_keeps_previous_current(tmp_path, monkeypatch) -
     assert pointer["generation_id"] == old_ref.generation_id
 
 
+def persist_projection_fixture(module, config, building):
+    projection = module.create_projection(config, building)
+    projection_state = module.collect_inventory(building / "source")
+    (building / ".projection.json").write_text(
+        json.dumps({**projection, "projection_state": projection_state}),
+        encoding="utf-8",
+    )
+
+
 def test_resume_finished_db_skips_rebuild_and_switches_current_only_after_validation(tmp_path, monkeypatch) -> None:
     module = source_module()
     config = make_config(tmp_path)
     store, old_ref = activate(module, config, monkeypatch)
     building, _ = make_building(module, store, config)
-    module.create_projection(config, building)
+    persist_projection_fixture(module, config, building)
     generation_id = building.name.removeprefix(".building-")
     final_root = config.source_work / "generations" / generation_id
     building.rename(final_root)
@@ -266,6 +275,30 @@ def test_resume_finished_db_skips_rebuild_and_switches_current_only_after_valida
     assert ref.db_path.read_bytes() == b"resumed-index"
     assert [command[1] for command in calls] == ["scan"]
     assert (final_root / "index.json").is_file()
+
+
+def test_resume_rejects_same_metadata_source_drift_before_scan(tmp_path, monkeypatch) -> None:
+    module = source_module()
+    config = make_config(tmp_path)
+    store, old_ref = activate(module, config, monkeypatch)
+    building, _ = make_building(module, store, config)
+    persist_projection_fixture(module, config, building)
+    generation_id = building.name.removeprefix(".building-")
+    final_root = config.source_work / "generations" / generation_id
+    building.rename(final_root)
+    (final_root / "gyrfalcon.db").write_bytes(b"resumed-index")
+    source_form = config.source_dump / "Catalogs" / "A" / "Forms" / "F" / "Ext" / "Form.bin"
+    old_stat = source_form.stat()
+    source_form.write_bytes(b"contain3r")
+    os.utime(source_form, ns=(old_stat.st_atime_ns, old_stat.st_mtime_ns))
+    calls = fake_gyrfalcon(module, monkeypatch)
+
+    with pytest.raises(module.SourceChanged):
+        store.resume(config, generation_id)
+
+    assert calls == []
+    assert store.current().generation_id == old_ref.generation_id
+    assert not (final_root / "index.json").exists()
 
 
 def test_reader_pins_generation_across_atomic_switch(tmp_path, monkeypatch) -> None:
@@ -1892,3 +1925,20 @@ def test_schema_2_rejects_invalid_v3_reference_and_owner_context(
     assert "Mapping v3" in str(error.value)
     assert calls == []
     assert store.current().generation_id == old_ref.generation_id
+
+
+def test_gyrfalcon_stdio_parameters_exclude_secret_environment(tmp_path, monkeypatch) -> None:
+    module = source_module()
+    config = make_config(tmp_path)
+    monkeypatch.setenv(config.password_env, "marker-password-value")
+    monkeypatch.setenv("UNRELATED_PRIVATE_SECRET", "marker-secret-value")
+
+    parameters = module.gyrfalcon_stdio_parameters(
+        config, SimpleNamespace(db_path=tmp_path / "index.db")
+    )
+
+    assert config.password_env not in parameters.env
+    assert "UNRELATED_PRIVATE_SECRET" not in parameters.env
+    assert parameters.env["PYTHONUTF8"] == "1"
+    assert parameters.env["PYTHONIOENCODING"] == "utf-8"
+    assert parameters.command == str(config.gyrfalcon)

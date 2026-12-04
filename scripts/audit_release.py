@@ -26,6 +26,38 @@ def data_patterns() -> list[tuple[str, re.Pattern]]:
                 r"(?!YOUR_NAME[\\/]|USERNAME[\\/]|<)[^\\/\s]+[\\/]"
             ),
         ),
+        (
+            "credential assignment",
+            re.compile(
+                r"(?:\b[A-Z][A-Z0-9_]*(?:PASSWORD|SECRET|TOKEN)\s*=\s*(?!<)[A-Za-z0-9][^\s'\"]{7,}"
+                r"|(?i:\b[A-Z0-9_]*(?:PASSWORD|SECRET|TOKEN))\s*[:=]\s*['\"](?!\s*<)[A-Za-z0-9][^'\"]{7,}['\"])"
+            ),
+        ),
+        (
+            "infobase path",
+            re.compile(
+                r"(?i)\bbase\s*:\s*['\"](?!server\\+infobase['\"])"
+                r"[^'\"\r\n]+\\[^'\"\r\n]+['\"]"
+            ),
+        ),
+        (
+            "private path",
+            re.compile(
+                r"(?i)\b[A-Z]:/"
+                r"(?!Users[\\/]+(?:YOUR_NAME|USERNAME)[\\/]|Program Files[\\/]|tools[\\/]|path[\\/]|source[\\/]|missing[\\/])"
+                r"[^\\/\s'\"]+[\\/]"
+            ),
+        ),
+        (
+            "internal URL",
+            re.compile(
+                r"(?i)\bhttps?://(?:"
+                r"10(?:\.\d{1,3}){3}|"
+                r"192\.168(?:\.\d{1,3}){2}|"
+                r"172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}"
+                r")(?::\d+)?(?:/|\b)"
+            ),
+        ),
         ("GitHub token", re.compile(r"\bgh[oprsu]_[A-Za-z0-9]{20,}\b")),
         ("private key", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")),
         ("possible secret", re.compile(r"(?i)\bpassword\s*[:=]\s*['\"]?[^\s<'\"]{8,}")),
@@ -101,7 +133,7 @@ def audit_history(root: Path) -> list[str]:
     if not revisions.stdout.strip():
         return []
     result = subprocess.run(
-        ["git", "-C", str(root), "log", "--all", "--format=", "--no-ext-diff", "--no-color", "-p", "--text"],
+        ["git", "-C", str(root), "log", "--all", "--format=%B", "--no-ext-diff", "--no-color", "-p", "--text"],
         capture_output=True,
         text=True,
         encoding="utf-8",

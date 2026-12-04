@@ -7,8 +7,9 @@ name = "upp-mcp"
 version = "0.1.0"
 description = "MCP server for 1C:Enterprise UPP ordinary forms and source intelligence"
 license = "MIT"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.12"
 authors = [{name = "SanyaSurkov"}]
 dependencies = [
   "1c-testpilot @ git+https://github.com/ROCTUP/1c-testpilot.git@v1.7.1",

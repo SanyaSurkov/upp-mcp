@@ -684,11 +684,27 @@ class UppMcp:
             },
         )
 
+    def _invalidate_owner(self) -> None:
+        self.owner = None
+        self.native = None
+        self.native_ordinary = None
+        self.connection_id = None
+        self.session_uuid = None
+        self.session_mode = None
+        self.main_window_id = None
+        self._ref_windows.clear()
+        self._ref_nodes.clear()
+
     def _owner(self, pid: int | None):
         if self.owner is None:
             raise UiaError("no_session", "UPP session is not running")
         if pid is not None and pid != self.owner.pid:
             raise UiaError("forbidden_pid", "PID does not belong to this MCP session")
+        try:
+            self.owner.validate_running()
+        except (ValueError, OSError) as exc:
+            self._invalidate_owner()
+            raise UiaError("stale_session", "Owned process is no longer valid") from exc
         return self.owner
 
     def _windows(self, pid: int | None = None) -> list[Window]:
@@ -1109,20 +1125,21 @@ class UppMcp:
             return self._call(action, lambda: self._close_window(window_id))
         raise UiaError("invalid_action", f"Unsupported window action: {action}")
 
-    def _close_window(self, window_id: str):
+    def _close_window(self, window_id: str | None):
         window = self._window(window_id)
-        decimal_hwnd = window.window_id[2:]
+        selected_id = window.window_id
+        decimal_hwnd = selected_id[2:]
         if not decimal_hwnd.isascii() or not decimal_hwnd.isdigit() or int(decimal_hwnd) <= 0:
             raise UiaError("invalid_window", "Owned window id is malformed")
         if ctypes.windll.user32.PostMessageW(int(decimal_hwnd), 0x0010, 0, 0) == 0:
             raise UiaError("ACTION_FAILED", "WM_CLOSE was not accepted")
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline:
-            if window_id not in {item.window_id for item in self._windows()}:
+            if selected_id not in {item.window_id for item in self._windows()}:
                 return {
                     "ok": True,
                     "connection_id": self.connection_id,
-                    "window_id": window_id,
+                    "window_id": selected_id,
                     "changed": True,
                 }
             time.sleep(0.1)
