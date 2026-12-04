@@ -7,6 +7,7 @@ import json
 import os
 from dataclasses import replace
 from pathlib import Path
+from stat import S_ISREG
 from types import SimpleNamespace
 
 import pytest
@@ -1271,11 +1272,14 @@ def test_search_does_not_stat_non_bsl_files(tmp_path, monkeypatch) -> None:
     provider, _, _, ref = make_provider(module, tmp_path, {})
     (ref.source_root / "ConfigDumpInfo.xml").write_text("<dump/>", encoding="utf-8")
     original_stat = Path.stat
+    source_root = ref.source_root.resolve()
 
     def guarded_stat(path, *args, **kwargs):
-        if path.suffix.lower() != ".bsl":
+        result = original_stat(path, *args, **kwargs)
+        inside_source = path == source_root or source_root in path.parents
+        if inside_source and S_ISREG(result.st_mode) and path.suffix.lower() != ".bsl":
             raise AssertionError(f"Unexpected stat: {path}")
-        return original_stat(path, *args, **kwargs)
+        return result
 
     monkeypatch.setattr(Path, "stat", guarded_stat)
 
