@@ -1,0 +1,15 @@
+base: 'server\infobase'
+server: true
+exe: 'fixtures/1cv8.exe'
+user: 'Test User'
+password_env: 'UPP_MCP_TEST_PASSWORD'
+platform_version: '8.3.24.1000'
+helper_epf: 'fixtures/Testpilot.epf'
+agent_desktop: 'fixtures/agent-desktop.exe'
+artifacts: 'artifacts'
+source_dump: 'fixtures/source'
+source_work: 'fixtures/work'
+gyrfalcon: 'fixtures/gyrfalcon.exe'
+bsl_executable: 'fixtures/bsl-context.exe'
+bsl_platform_path: 'fixtures/platform'
+wait: 300

@@ -1,0 +1,6 @@
+include config.example.yaml
+include SECURITY.md
+include THIRD_PARTY_NOTICES.md
+include scripts/audit_release.py
+recursive-include examples *.md
+recursive-include tests *.py *.yaml

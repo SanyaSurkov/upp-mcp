@@ -1,0 +1,21 @@
+base: 'server\infobase'
+server: true
+exe: 'C:/Program Files/1cv8/8.3.24.1758/bin/1cv8.exe'
+user: 'Your 1C username'
+password_env: 'UPP_MCP_PASSWORD'
+platform_version: '8.3.24.1758'
+agent_desktop: 'C:/tools/agent-desktop.exe'
+artifacts: 'C:/Users/YOUR_NAME/AppData/Local/upp-mcp'
+wait: 300
+
+# Optional managed helper. Required only for launch_helper/code/query/metadata.
+# helper_epf: 'C:/tools/Testpilot.epf'
+
+# Optional Source Intelligence. Set all three together.
+# source_dump: 'D:/source/upp'
+# source_work: 'D:/source/upp-mcp-index'
+# gyrfalcon: 'C:/tools/gyrfalcon.exe'
+
+# Optional BSL symbol index, in addition to Source Intelligence.
+# bsl_executable: 'C:/tools/bsl-context-rs.exe'
+# bsl_platform_path: 'C:/Program Files/1cv8/8.3.24.1758'
